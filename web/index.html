@@ -86,7 +86,7 @@
   .nota { color:var(--muto); font-size:14px; margin:6px 0 0; }
   .badge { font-size:12.5px; color:var(--muto); text-align:right; }
   input[type=checkbox] { width:20px; height:20px; accent-color:var(--accento); }
-  .azioni-sez { display:flex; gap:8px; margin-bottom:8px; }
+  .azioni-sez { display:flex; gap:8px; margin-bottom:8px; align-items:center; flex-wrap:wrap; }
   .archivio { padding:8px 0; border-bottom:1px solid var(--linea); }
   .archivio:last-child { border-bottom:none; }
   .archivio .percorso { color:var(--muto); font-size:14px; word-break:break-all; }
@@ -134,7 +134,15 @@
     <div class="azioni-sez">
       <button class="piccolo" id="btnTutte">Seleziona tutto</button>
       <button class="piccolo" id="btnNessuna">Deseleziona tutto</button>
+      <span style="flex:1"></span>
+      <label for="grandezzaCanti" style="font-size:15px">Testo dei canti:</label>
+      <select id="grandezzaCanti">
+        <option value="normale">Normale</option>
+        <option value="grande">Grande</option>
+        <option value="molto_grande">Molto grande</option>
+      </select>
     </div>
+    <p class="nota" id="notaGrandezza" style="margin:-2px 0 8px"></p>
     <ul class="sezioni" id="elencoSezioni"></ul>
     <p class="nota">
       L’ordine delle slide è sempre quello della lista, qualunque sia l’ordine in cui spunti le voci.</p>
@@ -248,6 +256,8 @@ async function avvia() {
   const r = await api("/api/stato");
   if (!r.ok) { mostraErrore(r.errore); return; }
   S = r;
+  el("grandezzaCanti").value = S.canti_grandezza;
+  mostraNotaGrandezza();
   el("versione").textContent = "Messa Parrocchia – versione " + S.versione;
   if (S.finestra) el("testoFooter").textContent = "Puoi chiudere la finestra quando hai finito.";
   el("parrocchia").textContent = S.parrocchia;
@@ -342,6 +352,15 @@ function applicaDisponibilita() {
 }
 el("btnTutte").onclick = () => S.sezioni.forEach(s => { const cb = el("cb_" + s.id); if (!cb.disabled) { cb.checked = true; aggiornaRiga(s.id); } });
 el("btnNessuna").onclick = () => S.sezioni.forEach(s => { const cb = el("cb_" + s.id); cb.checked = false; aggiornaRiga(s.id); });
+
+/* ---------- grandezza del testo dei canti ---------- */
+const NOTE_GRANDEZZA = {
+  normale: "Strofe intere, carattere da 34 a 54 punti (come nelle prime versioni): circa 5-6 slide per canto.",
+  grande: "Carattere da 44 a 62 punti: le strofe lunghe si dividono su più slide. Circa 7 slide per canto.",
+  molto_grande: "Carattere da 52 a 70 punti, per sale grandi o schermi piccoli. Circa 8-9 slide per canto."
+};
+function mostraNotaGrandezza() { el("notaGrandezza").textContent = NOTE_GRANDEZZA[el("grandezzaCanti").value]; }
+el("grandezzaCanti").addEventListener("change", mostraNotaGrandezza);
 
 /* ---------- canti aggiuntivi ---------- */
 function aggiungiExtra() {
@@ -464,6 +483,7 @@ function raccogli(extra) {
     etichetta: r.querySelector("input[type=text]").value.trim(),
     dopo: r.querySelector(".dopo select").value }));
   const nomeCel = el("nomeCelebrazione") ? el("nomeCelebrazione").value.trim() : "";
+  extra = Object.assign({ grandezza_canti: el("grandezzaCanti").value }, extra || {});
   return Object.assign({ data: el("data").value, sezioni, canti, varianti, canti_extra, formulario: formularioSel,
                          nome_celebrazione: nomeCel,
                          cartella: el("cartella").value, nome_file: el("nomeFile").value }, extra || {});

@@ -3,6 +3,16 @@
 Il numero di versione ha tre cifre: **maggiore.minore.correzione** (es. 1.2.0).
 Ogni versione pubblicata su GitHub ha il suo "tag" `v1.2.0`.
 
+## 1.4.0 — testo dei canti più grande
+
+- **Testo dei canti più leggibile**: nuova scelta **"Testo dei canti"** (Normale, Grande, Molto grande) nella sezione
+  delle parti. Il livello predefinito è **Grande**: carattere da 44 a 62 punti (prima 34-54: un terzo delle slide stava
+  sotto i 39 punti). Le strofe troppo lunghe per stare a quella grandezza si dividono su più slide, a righe intere:
+  in media circa 7 slide per canto invece di 5-6. "Molto grande" arriva a 70 punti (circa 8-9 slide per canto);
+  "Normale" è come prima. La scelta viene ricordata (`canti_grandezza` in `config.json`).
+- Anche le parti di una strofa divisa prendono il carattere più grande possibile, e non si divide più una strofa che
+  starebbe intera alla grandezza minima.
+
 ## 1.3.0 — frontespizio rinnovato, preghiere dei fedeli migliorate
 
 - **Frontespizio**: la ricorrenza (es. "XXXIII Domenica del Tempo Ordinario") è il titolo principale, in grassetto e nel

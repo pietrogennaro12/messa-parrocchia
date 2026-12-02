@@ -373,7 +373,7 @@ def impagina_paragrafi(paragrafi, size):
 
 def migliore_dimensione(blocchi, verso, massimo, minimo, passo=2):
     """La grandezza piu' grande (tra massimo e minimo) con cui il testo entra; None se non entra."""
-    for s in range(massimo, minimo - 1, -passo):
+    for s in list(range(massimo, minimo, -passo)) + [minimo]:           # il minimo e' sempre un candidato
         if entra(blocchi, s, verso):
             return s
     return None
@@ -382,7 +382,8 @@ def migliore_dimensione(blocchi, verso, massimo, minimo, passo=2):
 def impagina_individuale(gruppi, verso, massimo, minimo, passo=4):
     """
     Ogni gruppo = una slide, ciascuna alla PROPRIA grandezza (la piu' grande che permette di
-    tenere tutto insieme). Un gruppo che non entra nemmeno alla grandezza minima viene diviso.
+    tenere tutto insieme). Un gruppo che non entra nemmeno alla grandezza minima viene DIVISO in piu'
+    slide (righe intere, di peso simile), e ogni parte prende a sua volta la grandezza piu' grande possibile.
     Restituisce [(blocchi, grandezza), ...].
     """
     out = []
@@ -391,7 +392,8 @@ def impagina_individuale(gruppi, verso, massimo, minimo, passo=4):
         if s:
             out.append((g, s))
         else:
-            out.extend((sl, minimo) for sl in impagina(g, minimo, verso))
+            for parte in impagina(g, minimo, verso):
+                out.append((parte, migliore_dimensione(parte, verso, massimo, minimo, passo) or minimo))
     return out
 
 

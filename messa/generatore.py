@@ -23,7 +23,7 @@ def variante_scelta(sez, varianti):
     return next((v for v in elenco if v["id"] == scelta), elenco[0])
 
 
-def _canto(piano, avvisi, nome, id_canto, archivio_canti, errore_canti):
+def _canto(piano, avvisi, nome, id_canto, archivio_canti, errore_canti, grandezza="grande"):
     if archivio_canti is None:
         avvisi.append(_avviso(errore_canti.codice if errore_canti else "E04", nome))
         piano.append({"tipo": "segnaposto", "titolo": nome})
@@ -38,7 +38,7 @@ def _canto(piano, avvisi, nome, id_canto, archivio_canti, errore_canti):
         piano.append({"tipo": "segnaposto", "titolo": nome})
         return
     piano.append({"tipo": "canto", "titolo": nome, "titolo_canto": canto["titolo"],
-                  "blocchi": canto["blocchi"]})
+                  "blocchi": canto["blocchi"], "grandezza": grandezza})
 
 
 def _testo_fisso(piano, avvisi, nome, titolo_slide, file, modo):
@@ -79,16 +79,16 @@ def prepara_piano(data, scelte, canti_scelti, liturgia, archivio_canti, errore_c
                  errore_canti, cfg, frontespizio)
         for e in extra:
             if e.get("dopo") == sez["id"]:
-                _extra(piano, avvisi, e, archivio_canti, errore_canti)
+                _extra(piano, avvisi, e, archivio_canti, errore_canti, cfg.get("canti_grandezza", "grande"))
     for e in extra:                           # posizione sconosciuta: in fondo
         if e.get("dopo") not in ids_sezioni:
-            _extra(piano, avvisi, e, archivio_canti, errore_canti)
+            _extra(piano, avvisi, e, archivio_canti, errore_canti, cfg.get("canti_grandezza", "grande"))
     return piano, avvisi
 
 
-def _extra(piano, avvisi, e, archivio_canti, errore_canti):
+def _extra(piano, avvisi, e, archivio_canti, errore_canti, grandezza="grande"):
     nome = (e.get("etichetta") or "").strip() or "Canto aggiuntivo"
-    _canto(piano, avvisi, nome, e.get("id"), archivio_canti, errore_canti)
+    _canto(piano, avvisi, nome, e.get("id"), archivio_canti, errore_canti, grandezza)
 
 
 def _sezione(piano, avvisi, sez, scelte, canti_scelti, varianti, liturgia, archivio_canti,
@@ -105,7 +105,7 @@ def _sezione(piano, avvisi, sez, scelte, canti_scelti, varianti, liturgia, archi
         if v["tipo"] == "frontespizio":
             piano.append(dict(frontespizio))
         elif v["tipo"] == "canto":
-            _canto(piano, avvisi, nome, canti_scelti.get(v["slot"]), archivio_canti, errore_canti)
+            _canto(piano, avvisi, nome, canti_scelti.get(v["slot"]), archivio_canti, errore_canti, cfg.get("canti_grandezza", "grande"))
         else:
             titolo = f"{nome} · {v['titolo']}" if v.get("titolo") else nome
             _testo_fisso(piano, avvisi, nome, titolo, v["file"], "fisso")
@@ -136,7 +136,7 @@ def _sezione(piano, avvisi, sez, scelte, canti_scelti, varianti, liturgia, archi
             avvisi.append(_avviso(e.codice, nome, e.dettaglio))
             piano.append({"tipo": "segnaposto", "titolo": nome})
     elif fonte == "canto":
-        _canto(piano, avvisi, nome, canti_scelti.get(sez["slot"]), archivio_canti, errore_canti)
+        _canto(piano, avvisi, nome, canti_scelti.get(sez["slot"]), archivio_canti, errore_canti, cfg.get("canti_grandezza", "grande"))
 
 
 def nome_file_valido(nome: str, data: dt.date) -> str:

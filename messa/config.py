@@ -12,6 +12,7 @@ PREDEFINITA = {
     "pdf_canti": "archivi/canti.pdf",
     "pdf_preghiere": "archivi/preghiere_fedeli.pdf",
     "pagine_preghiere": "",            # es. "3-4"; vuoto = tutto il PDF
+    "canti_grandezza": "grande",       # grandezza del testo dei canti: normale | grande | molto_grande
     "risposta_preghiere": "Ascoltaci, o Signore",   # scritta in giallo alla fine di ogni preghiera dei fedeli
     "cartella_output": "~/Documents/Messe",
     "repository_aggiornamenti": "",     # indirizzo GitHub degli aggiornamenti, nella forma utente/nome

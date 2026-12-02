@@ -8,7 +8,7 @@ Il "piano" e' una lista di voci, nell'ordine delle slide:
   {"tipo": "segnaposto", "titolo": str}
   {"tipo": "testo", "titolo": str, "blocchi": [[...]], "modo": "unica" | "salmo" | "testo" | "preghiere",
    "risposta": str (solo "preghiere": la risposta dell'assemblea, in giallo dopo ogni intenzione)}
-  {"tipo": "canto", "titolo": str, "titolo_canto": str, "blocchi": [[...]]}
+  {"tipo": "canto", "titolo": str, "titolo_canto": str, "blocchi": [[...]], "grandezza": "normale" | "grande" | "molto_grande"}
 """
 import re
 
@@ -37,6 +37,10 @@ COLORE_SECONDARIO = "A6A6A6"
 DIM_MASSIMA = 54               # preghiere, salmo, canti: la piu' grande che permette di tenere tutto insieme
 DIM_MINIMA = 34                # ...mai sotto questo valore (se non basta, il testo si divide)
 DIM_LETTURE = 50               # letture e Vangelo: grandezza fissa, uguale in tutte le slide
+# Testo dei canti: (minimo, massimo) in punti. Ogni strofa prende la grandezza piu' grande possibile tra i due valori;
+# una strofa che non ci sta nemmeno al minimo viene divisa su piu' slide. Piu' grande = piu' slide per canto.
+GRANDEZZE_CANTI = {"normale": (34, 54), "grande": (44, 62), "molto_grande": (52, 70)}
+GRANDEZZA_CANTI_PREDEFINITA = "grande"
 DIM_INTESTAZIONE = 24          # titolo in alto a sinistra
 
 
@@ -263,8 +267,9 @@ class Costruttore:
             for k, (g, size) in enumerate(slides, 1):
                 self.testo(tit, g, k, len(slides), size, verso)
 
-    def canto(self, titolo, titolo_canto, blocchi):
-        slides = imp.impagina_individuale([[b] for b in blocchi], True, DIM_MASSIMA, DIM_MINIMA)
+    def canto(self, titolo, titolo_canto, blocchi, grandezza=GRANDEZZA_CANTI_PREDEFINITA):
+        minimo, massimo = GRANDEZZE_CANTI.get(grandezza, GRANDEZZE_CANTI[GRANDEZZA_CANTI_PREDEFINITA])
+        slides = imp.impagina_individuale([[b] for b in blocchi], True, massimo, minimo)
         for k, (g, size) in enumerate(slides, 1):
             self.testo(f"{titolo} · {titolo_canto}", g, k, len(slides), size, True, "centro")
 
@@ -287,7 +292,7 @@ def costruisci(piano, font, colore_barra, percorso):
             elif t == "testo":
                 c.sezione_testo(v["titolo"], v["blocchi"], v["modo"], v.get("risposta"))
             elif t == "canto":
-                c.canto(v["titolo"], v["titolo_canto"], v["blocchi"])
+                c.canto(v["titolo"], v["titolo_canto"], v["blocchi"], v.get("grandezza", GRANDEZZA_CANTI_PREDEFINITA))
         c.salva(percorso)
         return len(c.prs.slides)
     except ErroreMessa:

@@ -22,6 +22,7 @@ from .config import BASE
 from .errori import ErroreMessa
 from .generatore import genera, nome_file_valido, prepara_piano, usa_frontespizio
 from .liturgia import Liturgia, recupera_liturgia
+from .pptx_builder import GRANDEZZE_CANTI
 from .preghiere import leggi_preghiere
 from .sezioni import SEZIONI
 
@@ -110,6 +111,7 @@ class Servizio:
             "gestore_file": dialoghi.gestore_file(),
             "finestra": self.modalita == "finestra",
             "versione": __version__,
+            "canti_grandezza": self.cfg.get("canti_grandezza", "grande") if self.cfg.get("canti_grandezza", "grande") in GRANDEZZE_CANTI else "grande",
             "aggiornamenti": self.stato_aggiornamenti(),
             "data_predefinita": prossima_domenica().isoformat(),
             "canti_predefiniti": predefiniti,
@@ -190,6 +192,8 @@ class Servizio:
         scelte = set(r.get("sezioni", []))
         if not scelte:
             raise ErroreMessa("E08", "Nessuna sezione selezionata.")
+        if r.get("grandezza_canti") in GRANDEZZE_CANTI:            # scelta fatta nell'interfaccia: si ricorda
+            self.cfg["canti_grandezza"] = r["grandezza_canti"]
         serve_sito = (any(s["fonte"] == "cei" and s["id"] in scelte for s in SEZIONI)
                       or usa_frontespizio(scelte, r.get("varianti", {})))
         lit = self.liturgie.get(data.isoformat())

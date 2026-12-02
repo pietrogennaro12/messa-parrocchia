@@ -142,6 +142,9 @@ punto (restano nell'ordine in cui sono scritti); con la ✕ si tolgono.
 - **Preghiere** (colletta, offerte, dopo la comunione, comunione spirituale): **una slide** ciascuna, con il carattere
   più grande che ci sta. Se ci sono alternative ("Oppure:"), ognuna ha la **sua slide** (titolo "COLLETTA · OPPURE").
 - **Canti**: una strofa per slide, ogni slide con il carattere più grande possibile; ritornelli in grassetto, testo centrato.
+  La scelta **Testo dei canti** (sopra la lista delle parti) regola la grandezza: *Normale* (34-54 punti), *Grande*
+  (44-62, predefinito) o *Molto grande* (52-70). Più è grande, più le strofe lunghe si dividono su più slide
+  (circa 5-6, 7 e 8-9 slide per canto). La scelta viene ricordata.
 - **Frontespizio**: la ricorrenza (es. "XXXIII Domenica del Tempo Ordinario") è il titolo, in grassetto e nel colore liturgico
   del giorno; la data è il sottotitolo.
 - **Frontespizio ripetuto**: oltre che all'inizio, ricompare dopo il canto iniziale, l'atto penitenziale, il Gloria, la colletta,
@@ -174,6 +177,7 @@ compare in grassetto, le righe che iniziano con `#` sono commenti. Se un file ma
 | `font` | carattere (`Aptos`; se non c'è sul Mac usa `Calibri` o `Arial`) |
 | `canti_predefiniti` | canti proposti all'avvio, es. `{"agnello": "AGNELLO DI DIO"}` |
 | `cartella_output` | cartella di salvataggio (predefinita: Documenti\\Messe) |
+| `canti_grandezza` | grandezza del testo dei canti: `normale`, `grande` (predefinita) o `molto_grande`; si cambia dalla pagina |
 | `risposta_preghiere` | risposta in giallo dopo ogni preghiera dei fedeli (predefinita: `Ascoltaci, o Signore`; vuota = nessuna) |
 
 Le grandezze del carattere e i colori sono in `messa/pptx_builder.py` (in cima al file): per esempio
