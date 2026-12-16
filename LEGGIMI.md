@@ -142,9 +142,9 @@ punto (restano nell'ordine in cui sono scritti); con la ✕ si tolgono.
 - **Preghiere** (colletta, offerte, dopo la comunione, comunione spirituale): **una slide** ciascuna, con il carattere
   più grande che ci sta. Se ci sono alternative ("Oppure:"), ognuna ha la **sua slide** (titolo "COLLETTA · OPPURE").
 - **Canti**: una strofa per slide, ogni slide con il carattere più grande possibile; ritornelli in grassetto, testo centrato.
-  La scelta **Testo dei canti** (sopra la lista delle parti) regola la grandezza: *Normale* (34-54 punti), *Grande*
-  (44-62, predefinito) o *Molto grande* (52-70). Più è grande, più le strofe lunghe si dividono su più slide
-  (circa 5-6, 7 e 8-9 slide per canto). La scelta viene ricordata.
+  La scelta **Testo dei canti** (sopra la lista delle parti) decide quanto dividere le strofe: *Normale* (strofe intere
+  quando possibile), *Grande* (predefinito) o *Molto grande* (più divisioni). Più si divide, più slide per canto
+  (circa 5-6, 7 e 8-9) e più grande il carattere. La scelta viene ricordata.
 - **Frontespizio**: la ricorrenza (es. "XXXIII Domenica del Tempo Ordinario") è il titolo, in grassetto e nel colore liturgico
   del giorno; la data è il sottotitolo.
 - **Frontespizio ripetuto**: oltre che all'inizio, ricompare dopo il canto iniziale, l'atto penitenziale, il Gloria, la colletta,
@@ -154,6 +154,10 @@ punto (restano nell'ordine in cui sono scritti); con la ✕ si tolgono.
 - **Preghiere dei fedeli**: una slide con il solo titolo, poi **una preghiera per slide** con "Ascoltaci, o Signore" in
   giallo e grassetto in fondo (non sull'invito iniziale né sulla preghiera conclusiva). Il PDF può avere simboli strani al
   posto di "ti", "tt", "tti" (`<`, `@`, `:`): il programma li corregge da solo e te lo segnala.
+- **Carattere riempito**: ogni slide usa il corpo **più grande che riempie la casella di testo** (fino a 96 punti); la
+  divisione del testo fra le slide non cambia. Si disattiva con la casella **"Riempi le slide"** (sopra la lista).
+- **Colletta**: il sito ne propone sempre due. Accanto alla voce c'è un menu: **Colletta propria** o **Colletta a tema**.
+  Nella slide compare solo quella scelta, sempre con il titolo "Colletta".
 - **Parti con scelta** (menu a tendina accanto alla voce):
   - **Atto penitenziale**: *Confesso*, *Pietà di noi* oppure solo il frontespizio.
   - **Gloria**: *Canto* (scelto dal PDF) oppure *Preghiera* (testo fisso).
@@ -177,6 +181,7 @@ compare in grassetto, le righe che iniziano con `#` sono commenti. Se un file ma
 | `font` | carattere (`Aptos`; se non c'è sul Mac usa `Calibri` o `Arial`) |
 | `canti_predefiniti` | canti proposti all'avvio, es. `{"agnello": "AGNELLO DI DIO"}` |
 | `cartella_output` | cartella di salvataggio (predefinita: Documenti\\Messe) |
+| `riempi_slide` | `true` (predefinito): ogni slide al carattere più grande che entra; `false`: grandezze fisse |
 | `canti_grandezza` | grandezza del testo dei canti: `normale`, `grande` (predefinita) o `molto_grande`; si cambia dalla pagina |
 | `risposta_preghiere` | risposta in giallo dopo ogni preghiera dei fedeli (predefinita: `Ascoltaci, o Signore`; vuota = nessuna) |
 
@@ -199,6 +204,7 @@ messa/testi.py         testi fissi (cartella testi/)
 messa/impaginazione.py quanto testo entra in una slide
 messa/pptx_builder.py  costruzione del .pptx        messa/generatore.py  ordine fisso e controlli
 messa/server.py        interfaccia (API locale)     web/index.html       interfaccia grafica
+messa/misure.py        misura del testo come PowerPoint/Aptos (carattere più grande che entra)
 messa/finestra.py      apertura della finestra (pywebview → Edge/Chrome → browser)
 tests/                 python -m unittest discover -s tests -v
 ```

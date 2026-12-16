@@ -17,7 +17,8 @@ from messa import impaginazione as imp                       # noqa: E402
 from messa import liturgia as lit                            # noqa: E402
 from messa.canti import ArchivioCanti                        # noqa: E402
 from messa.errori import ErroreMessa                         # noqa: E402
-from messa.generatore import genera, prepara_piano           # noqa: E402
+from messa.generatore import genera, prepara_piano
+from messa.pptx_builder import costruisci           # noqa: E402
 from messa.preghiere import leggi_preghiere                  # noqa: E402
 from messa.sezioni import SEZIONI                            # noqa: E402
 from messa import config                                     # noqa: E402
@@ -185,6 +186,15 @@ def _testo(slide):
     return [sh.text_frame.text for sh in slide.shapes if sh.has_text_frame and sh.text_frame.text.strip()]
 
 
+def crea_deck_alternative(test):
+    """Una preghiera sulle offerte con due testi ("Oppure:") senza alcuna scelta: mostra entrambi."""
+    d = tempfile.mkdtemp()
+    costruisci([{"tipo": "testo", "titolo": "Preghiera sulle offerte", "modo": "unica", "blocchi": [
+        ["Accogli, o Signore, i doni che ti presentiamo.", "Per Cristo nostro Signore."], ["Oppure:"],
+        ["Gradisci, o Padre, l'offerta del tuo popolo.", "Per Cristo nostro Signore."]]}], "Aptos", "3FA34D", Path(d) / "t.pptx")
+    return Presentation(str(Path(d) / "t.pptx"))
+
+
 class TestMiglioramenti(unittest.TestCase):
     """Annunci delle letture, paragrafi, alternative, frontespizio ripetuto."""
 
@@ -242,15 +252,21 @@ class TestMiglioramenti(unittest.TestCase):
         self.assertGreater(len(alt), 3)
         self.assertLess(max(alt) - min(alt), imp.ALTEZZA_PT * 0.35)
 
-    def test_colletta_alternative_su_slide_separate(self):
+    def test_colletta_due_alternative_ma_una_sola_slide_scelta(self):
         alt = imp.separa_alternative(self.lit.sezioni["colletta"])
         self.assertEqual(len(alt), 2)
         self.assertFalse(any("Oppure" in r for a in alt for b in a for r in b))
-        p = self._deck({"colletta"})
-        self.assertEqual(len(p.slides), 2)
-        self.assertTrue(_testo(p.slides[0])[0].startswith("COLLETTA"))
-        self.assertIn("OPPURE", _testo(p.slides[1])[0])
-        self.assertNotIn("Oppure", " ".join(_testo(p.slides[0]) + _testo(p.slides[1])))
+        p = self._deck({"colletta"})                                            # senza scelta: la propria
+        self.assertEqual(len(p.slides), 1)
+        self.assertEqual(_testo(p.slides[0])[0], "COLLETTA")                    # il titolo e' sempre "Colletta"
+        self.assertNotIn("OPPURE", " ".join(_testo(p.slides[0])))
+        self.assertNotIn("Oppure", " ".join(_testo(p.slides[0])))
+
+    def test_il_caso_delle_alternative_per_le_altre_preghiere_non_cambia(self):
+        """Offerte e dopo la comunione (senza scelta) mostrano ancora tutte le alternative, su slide separate."""
+        p = crea_deck_alternative(self)
+        intest = [_testo(sl)[0].split("\n")[0] for sl in p.slides]
+        self.assertEqual(intest, ["PREGHIERA SULLE OFFERTE", "PREGHIERA SULLE OFFERTE · OPPURE"])
 
     def test_frontespizio_ripetuto(self):
         piano, _ = prepara_piano(DATA8, {"frontespizio", "atto_penitenziale", "professione_fede"}, {}, self.lit,
@@ -275,10 +291,10 @@ class TestMiglioramenti(unittest.TestCase):
                         for r in para.runs:
                             if r.font.size:
                                 dim.add(r.font.size.pt)
-        self.assertIn(50.0, dim)                  # letture a 50 punti
         self.assertTrue(all(d >= 22 for d in dim))
         corpo = [d for d in dim if d > 30]
         self.assertGreaterEqual(min(corpo), 34)
+        self.assertGreaterEqual(max(corpo), 50)                                  # con "riempi" le letture superano i 50 punti fissi
 
 
 class TestVarianti(unittest.TestCase):
@@ -562,7 +578,8 @@ class TestAlternativeNelleLetture(unittest.TestCase):
         p = Presentation(str(Path(d) / "t.pptx"))
         intest = [_testo(sl)[0].split("\n")[0] for sl in p.slides]
         self.assertIn("PRIMA LETTURA · OPPURE", intest)
-        self.assertIn("COLLETTA · OPPURE", intest)
+        self.assertEqual(intest.count("COLLETTA"), 1)                           # una sola colletta (la scelta dell'utente)
+        self.assertNotIn("COLLETTA · OPPURE", intest)
         annunci = [" ".join(_testo(sl)) for sl in p.slides if len(_testo(sl)) == 1 and _testo(sl)[0].startswith("PRIMA LETTURA")]
         self.assertTrue(any("Ez 47,1-2.8-9.12" in a for a in annunci))
         self.assertTrue(any("1Cor 3,9c-11.16-17" in a for a in annunci))

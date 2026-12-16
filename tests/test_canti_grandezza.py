@@ -146,18 +146,30 @@ def dim_nel_file(percorso):
 
 
 class TestNelFile(unittest.TestCase):
-    def _canto(self, grandezza):
+    def _canto(self, grandezza, riempi=False):
         d = Path(tempfile.mkdtemp()) / "t.pptx"
         costruisci([{"tipo": "canto", "titolo": "Canto finale", "titolo_canto": "PROVA", "blocchi": STROFA_LUNGA + STROFA_CORTA,
-                     "grandezza": grandezza}], "Aptos", "3FA34D", d)
+                     "grandezza": grandezza}], "Aptos", "3FA34D", d, riempi)
         return dim_nel_file(d)
 
-    def test_il_carattere_nel_file_rispetta_il_livello(self):
+    def test_il_carattere_nel_file_rispetta_il_livello_con_grandezze_fisse(self):
+        """Senza "riempi" il livello fissa minimo e massimo del corpo."""
         for livello, (mn, mx) in GRANDEZZE_CANTI.items():
             dim = self._canto(livello)
             self.assertTrue(dim)
             self.assertGreaterEqual(min(dim), mn, livello)
             self.assertLessEqual(max(dim), mx, livello)
+
+    def test_con_riempi_il_livello_decide_solo_la_divisione(self):
+        slide = {}
+        for livello in GRANDEZZE_CANTI:
+            d = Path(tempfile.mkdtemp()) / "t.pptx"
+            costruisci([{"tipo": "canto", "titolo": "Canto finale", "titolo_canto": "PROVA", "blocchi": STROFA_LUNGA + STROFA_CORTA,
+                         "grandezza": livello}], "Aptos", "3FA34D", d, True)
+            slide[livello] = len(Presentation(str(d)).slides)
+            self.assertGreaterEqual(min(dim_nel_file(d)), GRANDEZZE_CANTI[livello][0])     # mai sotto il minimo del livello
+        self.assertLessEqual(slide["normale"], slide["grande"])
+        self.assertLessEqual(slide["grande"], slide["molto_grande"])
 
     def test_livello_sconosciuto_usa_quello_predefinito(self):
         self.assertEqual(self._canto("boh"), self._canto(GRANDEZZA_CANTI_PREDEFINITA))

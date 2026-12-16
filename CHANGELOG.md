@@ -3,6 +3,21 @@
 Il numero di versione ha tre cifre: **maggiore.minore.correzione** (es. 1.2.0).
 Ogni versione pubblicata su GitHub ha il suo "tag" `v1.2.0`.
 
+## 1.5.0 — slide riempite, colletta a scelta
+
+- **Slide riempite**: in ogni slide (frontespizio, canti, letture, salmo, preghiere, testi fissi) il carattere è ora il
+  **più grande che riempie la casella di testo** (fino a 96 punti, per i testi cortissimi). La divisione del testo fra
+  le slide non cambia. La casella occupa tutta l'area sotto il titolo (da 0,95 a 7,35 pollici). La misura è tarata su un
+  file PowerPoint reale con il carattere Aptos (errore medio 0,02 pollici); per altri caratteri (Calibri, Arial…) si
+  corregge da sola. Casella **"Riempi le slide"** per tornare alle grandezze fisse di prima.
+- **Frontespizio**: la ricorrenza è ingrandita fino a riempire la slide, di preferenza su una sola riga.
+- **Testo dei canti**: con "Riempi le slide" i tre livelli (Normale, Grande, Molto grande) decidono solo **quanto
+  dividere le strofe**; il carattere lo decide la casella.
+- **Colletta a scelta**: il sito ne propone due; accanto alla voce c'è un menu con **"Colletta propria"** e
+  **"Colletta a tema"**. Nella slide compare solo quella scelta, sempre con il titolo "Colletta". Se in un giorno ce n'è
+  una sola, la seconda scelta si spegne.
+- Strumento `strumenti/verifica_misure.py`: confronta le misure del programma con un file PowerPoint ritoccato a mano.
+
 ## 1.4.0 — testo dei canti più grande
 
 - **Testo dei canti più leggibile**: nuova scelta **"Testo dei canti"** (Normale, Grande, Molto grande) nella sezione

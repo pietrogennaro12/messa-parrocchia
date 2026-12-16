@@ -142,7 +142,12 @@
         <option value="molto_grande">Molto grande</option>
       </select>
     </div>
-    <p class="nota" id="notaGrandezza" style="margin:-2px 0 8px"></p>
+    <p class="nota" id="notaGrandezza" style="margin:-2px 0 6px"></p>
+    <label style="display:flex;gap:9px;align-items:flex-start;margin:0 0 8px;font-size:15px">
+      <input type="checkbox" id="riempiSlide" style="margin-top:3px">
+      <span><b>Riempi le slide</b>: in ogni slide il carattere è il più grande che entra (fino a 96 punti).
+        Togliendo la spunta tornano le grandezze fisse di prima.</span>
+    </label>
     <ul class="sezioni" id="elencoSezioni"></ul>
     <p class="nota">
       L’ordine delle slide è sempre quello della lista, qualunque sia l’ordine in cui spunti le voci.</p>
@@ -257,6 +262,7 @@ async function avvia() {
   if (!r.ok) { mostraErrore(r.errore); return; }
   S = r;
   el("grandezzaCanti").value = S.canti_grandezza;
+  el("riempiSlide").checked = S.riempi_slide;
   mostraNotaGrandezza();
   el("versione").textContent = "Messa Parrocchia – versione " + S.versione;
   if (S.finestra) el("testoFooter").textContent = "Puoi chiudere la finestra quando hai finito.";
@@ -296,6 +302,11 @@ function costruisciSezioni() {
     } else if (s.fonte === "canto") {
       const sel = document.createElement("select"); sel.id = "sel_" + s.slot;
       riempiSelect(sel, S.canti_predefiniti[s.slot]); cella.appendChild(sel);
+    }
+    if (s.alternative && s.alternative.length) {                // es. colletta: "propria" o "a tema"
+      const alt = document.createElement("select"); alt.id = "alt_" + s.id;
+      s.alternative.forEach(x => { const o = document.createElement("option"); o.value = x.id; o.textContent = x.etichetta; alt.appendChild(o); });
+      cella.appendChild(alt);
     }
     li.appendChild(cella);
     const b = document.createElement("span"); b.className = "badge"; b.id = "badge_" + s.id;
@@ -339,6 +350,7 @@ function aggiornaRiga(id) {
     if (s.slot) el("sel_" + s.slot).disabled = !cb.checked || !S.canti.length;
     if (s.fonte !== "cei") badge.textContent = s.nota || etichetta(s);
   }
+  if (s.alternative && s.alternative.length) el("alt_" + id).disabled = !cb.checked || !!(LIT && !LIT.disponibili.includes(id));
 }
 function applicaDisponibilita() {
   S.sezioni.filter(s => s.fonte === "cei").forEach(s => {
@@ -347,6 +359,14 @@ function applicaDisponibilita() {
     if (!LIT) { cb.disabled = false; badge.textContent = etichetta(s); }
     else if (ok) { cb.disabled = false; cb.checked = true; badge.textContent = "dal sito CEI ✓"; }
     else { cb.checked = false; cb.disabled = true; badge.textContent = "non prevista"; }
+    if (s.alternative && s.alternative.length) {                // le alternative che il sito non ha per quel giorno si spengono
+      const sel = el("alt_" + s.id), n = (LIT && LIT.alternative && LIT.alternative[s.id]) || 0;
+      s.alternative.forEach((x, i) => {
+        const o = [...sel.options].find(o => o.value === x.id);
+        if (o) o.disabled = !!LIT && ok && i >= Math.max(n, 1);
+      });
+      if (sel.selectedOptions[0] && sel.selectedOptions[0].disabled) sel.value = s.alternative[0].id;
+    }
     aggiornaRiga(s.id);
   });
 }
@@ -354,12 +374,21 @@ el("btnTutte").onclick = () => S.sezioni.forEach(s => { const cb = el("cb_" + s.
 el("btnNessuna").onclick = () => S.sezioni.forEach(s => { const cb = el("cb_" + s.id); cb.checked = false; aggiornaRiga(s.id); });
 
 /* ---------- grandezza del testo dei canti ---------- */
-const NOTE_GRANDEZZA = {
+const NOTE_GRANDEZZA_FISSA = {
   normale: "Strofe intere, carattere da 34 a 54 punti (come nelle prime versioni): circa 5-6 slide per canto.",
   grande: "Carattere da 44 a 62 punti: le strofe lunghe si dividono su più slide. Circa 7 slide per canto.",
   molto_grande: "Carattere da 52 a 70 punti, per sale grandi o schermi piccoli. Circa 8-9 slide per canto."
 };
-function mostraNotaGrandezza() { el("notaGrandezza").textContent = NOTE_GRANDEZZA[el("grandezzaCanti").value]; }
+const NOTE_GRANDEZZA_RIEMPI = {   // con "Riempi le slide" il livello decide solo QUANTO dividere le strofe
+  normale: "Strofe intere quando possibile: circa 5-6 slide per canto, carattere in media 64 punti.",
+  grande: "Le strofe lunghe si dividono su più slide: circa 7 slide per canto, carattere in media 72 punti.",
+  molto_grande: "Strofe divise ancora di più: circa 8-9 slide per canto, carattere in media 78 punti."
+};
+function mostraNotaGrandezza() {
+  const note = el("riempiSlide").checked ? NOTE_GRANDEZZA_RIEMPI : NOTE_GRANDEZZA_FISSA;
+  el("notaGrandezza").textContent = note[el("grandezzaCanti").value];
+}
+el("riempiSlide").addEventListener("change", mostraNotaGrandezza);
 el("grandezzaCanti").addEventListener("change", mostraNotaGrandezza);
 
 /* ---------- canti aggiuntivi ---------- */
@@ -411,6 +440,7 @@ async function caricaLiturgia() {
     sel.addEventListener("change", () => {
       formularioSel = parseInt(sel.value, 10);
       LIT.disponibili = r.formulari[formularioSel].disponibili;
+      LIT.alternative = r.formulari[formularioSel].alternative;
       applicaDisponibilita();
     });
     f.append(l, sel); box.appendChild(f);
@@ -468,10 +498,11 @@ el("nomeFile").addEventListener("input", () => nomeModificato = true);
 el("btnCartella").onclick = async () => { const s = await api("/api/sfoglia", { tipo: "cartella" }); if (s.ok && s.percorso) el("cartella").value = s.percorso; };
 
 function raccogli(extra) {
-  const sezioni = [], canti = {}, varianti = {};
+  const sezioni = [], canti = {}, varianti = {}, alternative = {};
   S.sezioni.forEach(s => {
     if (!el("cb_" + s.id).checked) return;
     sezioni.push(s.id);
+    if (s.alternative && s.alternative.length) alternative[s.id] = el("alt_" + s.id).value;
     if (s.varianti.length) {
       const v = varianteScelta(s);
       varianti[s.id] = v.id;
@@ -483,8 +514,8 @@ function raccogli(extra) {
     etichetta: r.querySelector("input[type=text]").value.trim(),
     dopo: r.querySelector(".dopo select").value }));
   const nomeCel = el("nomeCelebrazione") ? el("nomeCelebrazione").value.trim() : "";
-  extra = Object.assign({ grandezza_canti: el("grandezzaCanti").value }, extra || {});
-  return Object.assign({ data: el("data").value, sezioni, canti, varianti, canti_extra, formulario: formularioSel,
+  extra = Object.assign({ grandezza_canti: el("grandezzaCanti").value, riempi_slide: el("riempiSlide").checked }, extra || {});
+  return Object.assign({ data: el("data").value, sezioni, canti, varianti, alternative, canti_extra, formulario: formularioSel,
                          nome_celebrazione: nomeCel,
                          cartella: el("cartella").value, nome_file: el("nomeFile").value }, extra || {});
 }

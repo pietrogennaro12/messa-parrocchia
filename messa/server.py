@@ -21,6 +21,7 @@ from .canti import ArchivioCanti
 from .config import BASE
 from .errori import ErroreMessa
 from .generatore import genera, nome_file_valido, prepara_piano, usa_frontespizio
+from . import impaginazione as imp
 from .liturgia import Liturgia, recupera_liturgia
 from .pptx_builder import GRANDEZZE_CANTI
 from .preghiere import leggi_preghiere
@@ -102,6 +103,7 @@ class Servizio:
             "parrocchia": self.cfg["parrocchia"],
             "sezioni": [{"id": s["id"], "nome": s["nome"], "fonte": s["fonte"], "slot": s.get("slot"),
                          "nota": s.get("nota"),
+                         "alternative": [{"id": a["id"], "etichetta": a["etichetta"]} for a in s.get("alternative", [])],
                          "varianti": [{"id": v["id"], "etichetta": v["etichetta"], "tipo": v["tipo"],
                                        "slot": v.get("slot")} for v in s.get("varianti", [])]}
                         for s in SEZIONI],
@@ -111,6 +113,7 @@ class Servizio:
             "gestore_file": dialoghi.gestore_file(),
             "finestra": self.modalita == "finestra",
             "versione": __version__,
+            "riempi_slide": bool(self.cfg.get("riempi_slide", True)),
             "canti_grandezza": self.cfg.get("canti_grandezza", "grande") if self.cfg.get("canti_grandezza", "grande") in GRANDEZZE_CANTI else "grande",
             "aggiornamenti": self.stato_aggiornamenti(),
             "data_predefinita": prossima_domenica().isoformat(),
@@ -182,9 +185,14 @@ class Servizio:
             f = lit.con_formulario(i)
             formulari.append({"etichetta": (lit.formulari[i]["etichetta"] if len(lit.formulari) > 1 else None),
                               "disponibili": [s["id"] for s in SEZIONI
-                                              if s["fonte"] == "cei" and f.trova(s["chiavi"])]})
+                                              if s["fonte"] == "cei" and f.trova(s["chiavi"])],
+                              # quante alternative ha il sito per le sezioni con scelta (es. 2 per la colletta)
+                              "alternative": {s["id"]: len(imp.separa_alternative(f.trova(s["chiavi"])))
+                                              for s in SEZIONI if s["fonte"] == "cei" and s.get("alternative")
+                                              and f.trova(s["chiavi"])}})
         return {"nome": lit.nome, "colore": lit.colore_nome, "colore_hex": lit.colore_hex,
-                "formulari": formulari, "disponibili": formulari[0]["disponibili"], "avvisi": lit.avvisi}
+                "formulari": formulari, "disponibili": formulari[0]["disponibili"],
+                "alternative": formulari[0]["alternative"], "avvisi": lit.avvisi}
 
     # --- generazione --------------------------------------------------------
     def genera(self, r):
@@ -192,6 +200,8 @@ class Servizio:
         scelte = set(r.get("sezioni", []))
         if not scelte:
             raise ErroreMessa("E08", "Nessuna sezione selezionata.")
+        if isinstance(r.get("riempi_slide"), bool):                # scelta fatta nell'interfaccia: si ricorda
+            self.cfg["riempi_slide"] = r["riempi_slide"]
         if r.get("grandezza_canti") in GRANDEZZE_CANTI:            # scelta fatta nell'interfaccia: si ricorda
             self.cfg["canti_grandezza"] = r["grandezza_canti"]
         serve_sito = (any(s["fonte"] == "cei" and s["id"] in scelte for s in SEZIONI)
@@ -207,7 +217,7 @@ class Servizio:
 
         piano, avvisi = prepara_piano(data, scelte, r.get("canti", {}), lit,
                                       self.archivio_canti, self.errore_canti, self.cfg,
-                                      r.get("varianti", {}), r.get("canti_extra", []))
+                                      r.get("varianti", {}), r.get("canti_extra", []), r.get("alternative", {}))
         problemi = [a for a in avvisi if a["codice"] != "INFO"]
         if problemi and not r.get("conferma"):
             return {"richiede_conferma": True, "avvisi": avvisi}

@@ -19,6 +19,7 @@ from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Inches, Pt
 
 from . import impaginazione as imp
+from . import misure
 from .errori import ErroreMessa
 from .impaginazione import MARCA, MARCA_ORO, senza_marca
 from .preghiere import e_intenzione
@@ -42,6 +43,14 @@ DIM_LETTURE = 50               # letture e Vangelo: grandezza fissa, uguale in t
 GRANDEZZE_CANTI = {"normale": (34, 54), "grande": (44, 62), "molto_grande": (52, 70)}
 GRANDEZZA_CANTI_PREDEFINITA = "grande"
 DIM_INTESTAZIONE = 24          # titolo in alto a sinistra
+
+# RIEMPI LA SLIDE (predefinito): ogni slide di testo prende il carattere PIU' GRANDE che riempie la casella, senza
+# cambiare come il testo e' diviso fra le slide. La misura e' tarata su PowerPoint con Aptos (vedi misure.py).
+TETTO_DIMENSIONE = 96            # per i testi cortissimi: mai oltre questo corpo
+CASELLA_TOP_IN, CASELLA_ALTEZZA_IN = 0.95, 6.40     # la casella riempita (dalla riga sotto il titolo al fondo della slide)
+LIMITE_ALTEZZA_IN = 6.38         # l'altezza massima del testo: 0,02 sotto la casella, per l'errore di misura
+FRONTESPIZIO_ALTEZZA_IN = 6.0    # altezza massima del blocco di testo del frontespizio (centrato nella slide)
+FRONTESPIZIO_TETTI = (44, 100, 56, 44)   # corpo massimo di: parrocchia, ricorrenza, data, nome della messa
 
 
 def _rgb(h):
@@ -90,9 +99,11 @@ def formatta_nome(nome: str) -> str:
 
 
 class Costruttore:
-    def __init__(self, font: str, colore_barra: str):
+    def __init__(self, font: str, colore_barra: str, riempi: bool = True):
         self.font = font
         self.colore = colore_barra
+        self.riempi = riempi                                  # True: ogni slide al carattere piu' grande possibile
+        self.fattore = misure.fattore_font(font)
         self.prs = Presentation()
         self.prs.slide_width, self.prs.slide_height = Inches(13.333), Inches(7.5)
 
@@ -123,36 +134,70 @@ class Costruttore:
         return r
 
     # --- tipi di slide ------------------------------------------------------
+    def _taglie_frontespizio(self, voci, larghezza_pt):
+        """
+        Corpi del frontespizio, tutti ingranditi insieme (stesse proporzioni) fino a riempire la casella.
+        Si preferisce il titolo su UNA riga (se resta grande, almeno 64 punti); altrimenti su due.
+        """
+        limite = FRONTESPIZIO_ALTEZZA_IN * 72 - 3
+
+        def corpi(f):
+            return [min(v["tetto"], max(v["base"], round(v["base"] * f))) for v in voci]
+
+        def entra(sizes, righe_titolo_max):
+            altezza = misure.MARGINI_VERTICALI_PT
+            for k, (v, sz) in enumerate(zip(voci, sizes)):
+                if any(misure.larghezza_testo(p, sz, v["bold"], self.fattore) > larghezza_pt for p in v["t"].split(" ")):
+                    return False
+                n = misure.righe_necessarie(v["t"], sz, larghezza_pt, v["bold"], self.fattore)
+                if v["titolo"] and n > righe_titolo_max:
+                    return False
+                altezza += n * misure.ALTEZZA_RIGA * sz + (v["sotto"] if k < len(voci) - 1 else 0)
+            return altezza <= limite
+
+        indice_titolo = next(k for k, v in enumerate(voci) if v["titolo"])
+        for righe_titolo_max in (1, 2):
+            for centesimi in range(400, 99, -1):
+                sizes = corpi(centesimi / 100)
+                if entra(sizes, righe_titolo_max) and (righe_titolo_max == 2 or sizes[indice_titolo] >= 64):
+                    return sizes
+        return [v["base"] for v in voci]
+
     def frontespizio(self, data, celebrazione, parrocchia, sottotitolo=None):
         """
         Titolo principale: la ricorrenza (es. "XXXIII Domenica del Tempo Ordinario"), in grassetto e nel
         COLORE LITURGICO del giorno. Sottotitolo: la data. Se il nome non c'e', la data fa da titolo.
+        Con riempi=True tutti i corpi sono i piu' grandi possibili (mantenendo le proporzioni).
         """
         s = self._slide()
         W = self.prs.slide_width
-        tf = self._testo(s, Inches(0.8), Inches(1.2), W - Inches(1.6), Inches(5.1), MSO_ANCHOR.MIDDLE)
         nome = formatta_nome(celebrazione or "")
         nome = re.sub(r"\s+[-–]\s+", "\u00a0– ", nome)       # "Ordinario – Anno A": se va a capo, il trattino resta sulla prima riga
         testo_data = f"{GIORNI[data.weekday()].capitalize()} {data.day} {MESI[data.month - 1]} {data.year}"
+        t_parr, t_tit, t_data, t_mess = FRONTESPIZIO_TETTI
         if nome:
             dim_titolo = 54 if len(nome) <= 34 else 48 if len(nome) <= 52 else 42
-            righe = [(parrocchia.upper(), 28, COLORE_TITOLO, True, 20),
-                     (nome, dim_titolo, self.colore, True, 16),
-                     (testo_data, 34, COLORE_TESTO, False, 14),
-                     (sottotitolo or "", 30, COLORE_TITOLO, False, 14)]          # es. "Messa della notte"
+            voci = [dict(t=parrocchia.upper(), base=28, tetto=t_parr, bold=True, col=COLORE_TITOLO, sotto=20, titolo=False),
+                    dict(t=nome, base=dim_titolo, tetto=t_tit, bold=True, col=self.colore, sotto=16, titolo=True),
+                    dict(t=testo_data, base=34, tetto=t_data, bold=False, col=COLORE_TESTO, sotto=14, titolo=False),
+                    dict(t=sottotitolo or "", base=30, tetto=t_mess, bold=False, col=COLORE_TITOLO, sotto=14, titolo=False)]
         else:
-            righe = [(parrocchia.upper(), 28, COLORE_TITOLO, True, 20),
-                     (testo_data, 54, COLORE_TESTO, True, 14),
-                     (sottotitolo or "", 30, COLORE_TITOLO, False, 14)]
-        primo = True
-        for t, size, col, bold, sotto in righe:
-            if not t:
-                continue
-            p = tf.paragraphs[0] if primo else tf.add_paragraph()
-            primo = False
+            voci = [dict(t=parrocchia.upper(), base=28, tetto=t_parr, bold=True, col=COLORE_TITOLO, sotto=20, titolo=False),
+                    dict(t=testo_data, base=54, tetto=t_tit, bold=True, col=COLORE_TESTO, sotto=14, titolo=True),
+                    dict(t=sottotitolo or "", base=30, tetto=t_mess, bold=False, col=COLORE_TITOLO, sotto=14, titolo=False)]
+        voci = [v for v in voci if v["t"]]
+        if self.riempi:
+            sizes = self._taglie_frontespizio(voci, (W - Inches(1.6)) / 12700)
+            tf = self._testo(s, Inches(0.8), Inches(3.75 - FRONTESPIZIO_ALTEZZA_IN / 2), W - Inches(1.6),
+                             Inches(FRONTESPIZIO_ALTEZZA_IN), MSO_ANCHOR.MIDDLE)
+        else:
+            sizes = [v["base"] for v in voci]
+            tf = self._testo(s, Inches(0.8), Inches(1.2), W - Inches(1.6), Inches(5.1), MSO_ANCHOR.MIDDLE)
+        for k, (v, size) in enumerate(zip(voci, sizes)):
+            p = tf.paragraphs[0] if k == 0 else tf.add_paragraph()
             p.alignment = PP_ALIGN.CENTER
-            p.space_after = Pt(sotto)
-            self._run(p, t, size, col, bold)
+            p.space_after = Pt(v["sotto"])
+            self._run(p, v["t"], size, v["col"], v["bold"])
 
     def vuota(self):
         self._slide()
@@ -174,7 +219,15 @@ class Costruttore:
             tf2.paragraphs[0].alignment = PP_ALIGN.RIGHT
             self._run(tf2.paragraphs[0], f"{num}/{tot}", 22, COLORE_SECONDARIO)
 
-        tf = self._testo(s, Inches(0.7), Inches(1.2), W - Inches(1.4), Inches(5.9), MSO_ANCHOR.MIDDLE)
+        if self.riempi:
+            # il corpo piu' grande con cui il testo riempie la casella (la divisione fra le slide non cambia)
+            larghezza_pt = (W - Inches(1.4)) / 12700
+            size = misure.dimensione_massima(blocchi, verso, larghezza_pt, LIMITE_ALTEZZA_IN * 72, (MARCA, MARCA_ORO),
+                                             self.fattore, minimo=16, massimo=TETTO_DIMENSIONE)
+            tf = self._testo(s, Inches(0.7), Inches(CASELLA_TOP_IN), W - Inches(1.4), Inches(CASELLA_ALTEZZA_IN),
+                             MSO_ANCHOR.MIDDLE)
+        else:
+            tf = self._testo(s, Inches(0.7), Inches(1.2), W - Inches(1.4), Inches(5.9), MSO_ANCHOR.MIDDLE)
         primo = True
         for i, b in enumerate(blocchi):
             for j, riga in enumerate(b):
@@ -214,13 +267,13 @@ class Costruttore:
             self._run(p, r, 44, COLORE_TITOLO, True)
 
     # --- sezioni con impaginazione -----------------------------------------
-    def sezione_testo(self, titolo, blocchi, modo, risposta=None):
+    def sezione_testo(self, titolo, blocchi, modo, risposta=None, alternativa=None):
         if modo == "lettura":
             return self._lettura(titolo, blocchi)
         if modo == "salmo":
             return self._salmo(titolo, blocchi)
         if modo == "unica":
-            return self._preghiera(titolo, blocchi)
+            return self._preghiera(titolo, blocchi, alternativa)
         if modo == "fisso":
             # testo fisso a strofe: strofe intere, piu' strofe per slide se il carattere resta grande
             slides = imp.impagina_compatta([[b] for b in blocchi], True, DIM_MASSIMA, DIM_MINIMA)
@@ -258,9 +311,15 @@ class Costruttore:
         for k, g in enumerate(slides, 1):
             self.testo(titolo, g, k, len(slides), size, True)
 
-    def _preghiera(self, titolo, blocchi):
-        """Preghiera intera su una slide; le alternative ("Oppure:") su slide separate."""
-        for n, alt in enumerate(imp.separa_alternative(blocchi)):
+    def _preghiera(self, titolo, blocchi, alternativa=None):
+        """
+        Preghiera intera su una slide. Le alternative ("Oppure:") vanno su slide separate; se se ne e' scelta una
+        (alternativa = 0, 1...) si mostra solo quella, sempre con il titolo normale (es. "Colletta").
+        """
+        alternative = imp.separa_alternative(blocchi)
+        if alternativa is not None:
+            alternative = [alternative[min(alternativa, len(alternative) - 1)]]
+        for n, alt in enumerate(alternative):
             tit = titolo if n == 0 else f"{titolo} · oppure"
             verso = imp.e_verso(alt)
             slides = imp.impagina_individuale([alt], verso, DIM_MASSIMA, DIM_MINIMA, 2)
@@ -277,10 +336,10 @@ class Costruttore:
         self.prs.save(str(percorso))
 
 
-def costruisci(piano, font, colore_barra, percorso):
+def costruisci(piano, font, colore_barra, percorso, riempi=True):
     """Crea il .pptx; restituisce il numero di slide. Errori -> E08."""
     try:
-        c = Costruttore(font, colore_barra)
+        c = Costruttore(font, colore_barra, riempi)
         for v in piano:
             t = v["tipo"]
             if t == "frontespizio":
@@ -290,7 +349,7 @@ def costruisci(piano, font, colore_barra, percorso):
             elif t == "segnaposto":
                 c.segnaposto(v["titolo"])
             elif t == "testo":
-                c.sezione_testo(v["titolo"], v["blocchi"], v["modo"], v.get("risposta"))
+                c.sezione_testo(v["titolo"], v["blocchi"], v["modo"], v.get("risposta"), v.get("alternativa"))
             elif t == "canto":
                 c.canto(v["titolo"], v["titolo_canto"], v["blocchi"], v.get("grandezza", GRANDEZZA_CANTI_PREDEFINITA))
         c.salva(percorso)

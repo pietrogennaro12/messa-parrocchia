@@ -237,7 +237,8 @@ class TestNuovoFrontespizio(unittest.TestCase):
         r = dict(runs(self._slide(nome="")))
         data = r["Domenica 22 novembre 2026"]
         self.assertTrue(data.font.bold)
-        self.assertEqual(data.font.size.pt, 54)
+        self.assertGreaterEqual(data.font.size.pt, 54)                           # almeno la grandezza di prima (poi riempie)
+        self.assertLessEqual(data.font.size.pt, 100)
 
 
 if __name__ == "__main__":

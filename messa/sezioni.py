@@ -28,7 +28,10 @@ _BASE = [
     ]},
     # La Colletta e' prevista dal punto RF-02 ma mancava nell'elenco RF-03: inserita qui.
     {"id": "colletta",            "nome": "Colletta",                "fonte": "cei",
-     "chiavi": ["colletta"], "modo": "unica"},
+     "chiavi": ["colletta"], "modo": "unica",
+     # il sito ne propone sempre due ("Oppure:"): se ne mostra UNA, scelta dall'utente (la slide si intitola sempre "Colletta")
+     "alternative": [{"id": "propria", "etichetta": "Colletta propria"},
+                     {"id": "a_tema", "etichetta": "Colletta a tema"}]},
     {"id": "prima_lettura",       "nome": "Prima lettura",           "fonte": "cei",
      "chiavi": ["prima lettura", "lettura"], "modo": "lettura"},
     {"id": "salmo",               "nome": "Salmo",                   "fonte": "cei",
