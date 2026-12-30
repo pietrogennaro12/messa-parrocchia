@@ -69,6 +69,63 @@ def corpi_della_slide(slide):
             yield blocchi, verso, dim.pop(), Emu(sh.height).inches, Emu(sh.top).inches
 
 
+def va_bene(blocchi, verso, size):
+    """La regola di scelta: entra nella casella anche con il margine e non esce dalla slide con la rete."""
+    prudente = misure.MARGINE_LARGHEZZA
+    return (misure.parole_entrano(blocchi, size, LARGHEZZA_PT, MARCHE, prudente)
+            and misure.altezza_blocchi_pt(blocchi, size, verso, LARGHEZZA_PT, MARCHE, prudente) <= LIMITE_ALTEZZA_IN * 72
+            and misure.altezza_blocchi_pt(blocchi, size, verso, LARGHEZZA_PT, MARCHE, misure.RETE_LARGHEZZA) <= misure.RETE_ALTEZZA_PT)
+
+
+# La slide che usciva dalla pagina (seconda lettura, IV domenica di Avvento, 20/12/2026): a 78 punti le prime due righe
+# occupavano il 99,5% e il 99,8% della larghezza; bastava che Aptos fosse dello 0,2% piu' largo per andare a capo.
+SLIDE_CHE_USCIVA = [["per ordine dell'eterno Dio,", "annunciato a tutte le genti",
+                     "perché giungano all'obbedienza della fede,"]]
+
+
+class TestTestoCheUsciva(unittest.TestCase):
+    def test_il_corpo_scelto_non_e_piu_quello_che_usciva(self):
+        m = misure.dimensione_massima(SLIDE_CHE_USCIVA, False, LARGHEZZA_PT, LIMITE_ALTEZZA_IN * 72, MARCHE, massimo=96)
+        self.assertLess(m, 78)
+        self.assertGreaterEqual(m, 60)                                                  # resta grande
+
+    def test_il_testo_regge_un_Aptos_piu_largo_del_previsto(self):
+        m = misure.dimensione_massima(SLIDE_CHE_USCIVA, False, LARGHEZZA_PT, LIMITE_ALTEZZA_IN * 72, MARCHE, massimo=96)
+        for piu_largo in (1.0, 1.005, 1.01, 1.02, 1.03, 1.04):
+            self.assertLessEqual(misure.altezza_blocchi_pt(SLIDE_CHE_USCIVA, m, False, LARGHEZZA_PT, MARCHE, piu_largo),
+                                 LIMITE_ALTEZZA_IN * 72, f"+{piu_largo}")
+        self.assertLessEqual(misure.altezza_blocchi_pt(SLIDE_CHE_USCIVA, m, False, LARGHEZZA_PT, MARCHE, 1.10),
+                             misure.RETE_ALTEZZA_PT)                                    # non esce mai dalla slide
+
+    def test_senza_margine_il_difetto_si_riproduce(self):
+        """Documenta la causa: a 78 punti, con appena lo 0,5% in piu' di larghezza, il testo sfora di molto."""
+        self.assertLessEqual(misure.altezza_blocchi_pt(SLIDE_CHE_USCIVA, 78, False, LARGHEZZA_PT, MARCHE, 1.0),
+                             LIMITE_ALTEZZA_IN * 72)
+        self.assertGreater(misure.altezza_blocchi_pt(SLIDE_CHE_USCIVA, 78, False, LARGHEZZA_PT, MARCHE, 1.005), 8 * 72)
+
+    def test_nelle_presentazioni_generate_nessuna_slide_sfora_anche_con_un_font_piu_largo(self):
+        piano, _ = piano_completo()
+        for slide in deck(piano, True).slides:
+            for blocchi, verso, corpo, _, _ in corpi_della_slide(slide):
+                if corpo <= 16:
+                    continue
+                for piu_largo in (1.01, 1.02, 1.04):
+                    self.assertLessEqual(misure.altezza_blocchi_pt(blocchi, corpo, verso, LARGHEZZA_PT, MARCHE, piu_largo),
+                                         LIMITE_ALTEZZA_IN * 72, blocchi[0][0][:40])
+                self.assertLessEqual(misure.altezza_blocchi_pt(blocchi, corpo, verso, LARGHEZZA_PT, MARCHE, 1.08),
+                                     misure.RETE_ALTEZZA_PT, blocchi[0][0][:40])
+
+    def test_anche_il_frontespizio_ha_margine(self):
+        d = Path(tempfile.mkdtemp()) / "f.pptx"
+        costruisci([{"tipo": "frontespizio", "data": dt.date(2026, 12, 20), "celebrazione": "IV DOMENICA DI AVVENTO",
+                     "parrocchia": "Parrocchia di Terranegra", "sottotitolo": None}], "Aptos", "9B6BC4", d)
+        for r in [r for sh in Presentation(str(d)).slides[0].shapes if sh.has_text_frame
+                  for p in sh.text_frame.paragraphs for r in p.runs]:
+            if r.text.startswith("IV"):
+                righe = misure.righe_necessarie(r.text, r.font.size.pt, (13.333 - 1.6) * 72, True, misure.MARGINE_LARGHEZZA)
+                self.assertLessEqual(righe, 2)
+
+
 class TestMisure(unittest.TestCase):
     def test_taratura_su_slide_reali_di_powerpoint(self):
         errori = []
@@ -82,9 +139,7 @@ class TestMisure(unittest.TestCase):
         for blocchi, verso, corpo, osservata in CASI_TARATURA:
             m = misure.dimensione_massima(blocchi, verso, LARGHEZZA_PT, LIMITE_ALTEZZA_IN * 72, MARCHE, massimo=200)
             self.assertLessEqual(misure.altezza_blocchi_pt(blocchi, m, verso, LARGHEZZA_PT, MARCHE), LIMITE_ALTEZZA_IN * 72)
-            self.assertTrue(
-                misure.altezza_blocchi_pt(blocchi, m + 1, verso, LARGHEZZA_PT, MARCHE) > LIMITE_ALTEZZA_IN * 72
-                or not misure.parole_entrano(blocchi, m + 1, LARGHEZZA_PT, MARCHE), "il corpo successivo non deve entrare")
+            self.assertFalse(va_bene(blocchi, verso, m + 1), "il corpo successivo non deve entrare (margine compreso)")
             self.assertGreaterEqual(m, corpo - 6, "non deve essere molto piu' piccolo di quanto scelto a mano")
 
     def test_tetto_e_minimo(self):
@@ -95,8 +150,8 @@ class TestMisure(unittest.TestCase):
     def test_parola_piu_larga_della_casella(self):
         blocchi = [["Supercalifragilistichespiralidoso " * 1]]
         m = misure.dimensione_massima(blocchi, True, LARGHEZZA_PT, 460, MARCHE, massimo=200)
-        self.assertTrue(misure.parole_entrano(blocchi, m, LARGHEZZA_PT, MARCHE))
-        self.assertFalse(misure.parole_entrano(blocchi, m + 1, LARGHEZZA_PT, MARCHE) and m < 200)
+        self.assertTrue(misure.parole_entrano(blocchi, m, LARGHEZZA_PT, MARCHE, misure.MARGINE_LARGHEZZA))
+        self.assertFalse(misure.parole_entrano(blocchi, m + 1, LARGHEZZA_PT, MARCHE, misure.MARGINE_LARGHEZZA) and m < 200)
 
     def test_il_grassetto_e_piu_largo(self):
         self.assertGreater(misure.larghezza_testo("Alleluia", 60, True), misure.larghezza_testo("Alleluia", 60, False))

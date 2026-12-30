@@ -3,6 +3,15 @@
 Il numero di versione ha tre cifre: **maggiore.minore.correzione** (es. 1.2.0).
 Ogni versione pubblicata su GitHub ha il suo "tag" `v1.2.0`.
 
+## 1.5.1 — testo che usciva dalla slide
+
+- **Corretto**: in alcune slide il carattere era troppo grande e il testo usciva dalla pagina (segnalato nella IV domenica
+  di Avvento, seconda lettura). Una riga stava al 99,5% della larghezza: con Aptos di poco più largo della stima andava a
+  capo, e il testo diventava alto quasi il doppio. Ora il corpo si sceglie con un **margine di sicurezza** (come se il
+  testo fosse del 4% più largo) e con una rete ulteriore che impedisce al testo di uscire dalla slide anche con il 10%
+  in più. In cambio, in circa metà delle slide il carattere è mediamente di 3 punti più piccolo. Vale anche per il
+  frontespizio.
+
 ## 1.5.0 — slide riempite, colletta a scelta
 
 - **Slide riempite**: in ogni slide (frontespizio, canti, letture, salmo, preghiere, testi fissi) il carattere è ora il

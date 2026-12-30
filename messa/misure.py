@@ -9,6 +9,7 @@ modello ricostruisce l'altezza di 66 slide su 66 entro 0,06 pollici (errore medi
 Si puo' ripetere la verifica su un nuovo file con: python3 strumenti/verifica_misure.py file.pptx
 
 A cosa serve: scegliere, per ogni slide, il carattere piu' grande che riempie la casella di testo senza uscirne.
+La scelta lascia un margine di sicurezza (vedi MARGINE_LARGHEZZA): la misura del testo resta la migliore stima.
 Se si usa un altro carattere (config.json, "font"), FATTORI_FONT corregge le larghezze.
 """
 
@@ -64,6 +65,15 @@ INTERLINEA = 1.05                 # interlinea impostata nelle slide
 MARGINI_VERTICALI_PT = 7.2        # 0,05 pollici sopra + 0,05 sotto, i margini predefiniti di una casella
 SPAZIO_DOPO_PROSA_PT = 12         # fra paragrafi di testo "in prosa" (letture); nei versi e' zero
 SPAZIO_PRIMA_BLOCCO_PT = 22       # prima di ogni nuovo blocco (strofa, preghiera...)
+
+# MARGINE DI SICUREZZA nella scelta del corpo. Il corpo "piu' grande che ci sta" sta per definizione sul bordo di un
+# a capo: basta che Aptos (o la versione di PowerPoint) sia di poco piu' largo di quanto stimato e una riga va a capo,
+# l'altezza salta e il testo esce dalla slide (accaduto: slide con righe al 99,5% della larghezza). Per questo si
+# sceglie il corpo come se il testo fosse del 4% piu' largo...
+MARGINE_LARGHEZZA = 1.04
+# ... e, per rete di sicurezza, si controlla che nemmeno con il 10% in piu' il testo esca dalla slide.
+RETE_LARGHEZZA = 1.10
+RETE_ALTEZZA_PT = 7.30 * 72
 
 # larghezza di un carattere rispetto ad Aptos (1,00): per un font diverso il testo risulta piu' largo o stretto
 FATTORI_FONT = {"aptos": 1.00, "calibri": 0.943, "arial": 1.053, "helvetica": 1.053, "verdana": 1.25}
@@ -135,18 +145,29 @@ def parole_entrano(blocchi, size, larghezza_pt, marche, fattore=1.0) -> bool:
 
 
 def dimensione_massima(blocchi, verso, larghezza_pt, altezza_max_pt, marche, fattore=1.0,
-                       minimo=16, massimo=96) -> int:
+                       minimo=16, massimo=96, margine=MARGINE_LARGHEZZA, rete=True) -> int:
     """
     Il corpo piu' grande (in punti interi, tra minimo e massimo) con cui il testo sta nella casella: nessuna
-    riga esce in larghezza e l'altezza complessiva non supera altezza_max_pt. Se nemmeno il minimo ci sta,
-    restituisce il minimo.
+    riga esce in larghezza e l'altezza complessiva non supera altezza_max_pt, ANCHE se il testo fosse piu' largo
+    del previsto (margine). Con rete=True, nemmeno con RETE_LARGHEZZA il testo supera RETE_ALTEZZA_PT (l'altezza
+    della slide). Se nemmeno il minimo ci sta, restituisce il minimo.
     """
+    prudente = fattore * margine
+
+    def va_bene(size):
+        if not parole_entrano(blocchi, size, larghezza_pt, marche, prudente):
+            return False
+        if altezza_blocchi_pt(blocchi, size, verso, larghezza_pt, marche, prudente) > altezza_max_pt:
+            return False
+        if rete and altezza_blocchi_pt(blocchi, size, verso, larghezza_pt, marche, fattore * RETE_LARGHEZZA) > RETE_ALTEZZA_PT:
+            return False
+        return True
+
     migliore = minimo
     basso, alto = minimo, massimo
     while basso <= alto:                                           # ricerca binaria: l'altezza cresce con il corpo
         mezzo = (basso + alto) // 2
-        if parole_entrano(blocchi, mezzo, larghezza_pt, marche, fattore) and \
-                altezza_blocchi_pt(blocchi, mezzo, verso, larghezza_pt, marche, fattore) <= altezza_max_pt:
+        if va_bene(mezzo):
             migliore = mezzo
             basso = mezzo + 1
         else:

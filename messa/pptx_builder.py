@@ -140,6 +140,7 @@ class Costruttore:
         Si preferisce il titolo su UNA riga (se resta grande, almeno 64 punti); altrimenti su due.
         """
         limite = FRONTESPIZIO_ALTEZZA_IN * 72 - 3
+        fattore = self.fattore * misure.MARGINE_LARGHEZZA           # margine di sicurezza contro gli a capo a sorpresa
 
         def corpi(f):
             return [min(v["tetto"], max(v["base"], round(v["base"] * f))) for v in voci]
@@ -147,9 +148,9 @@ class Costruttore:
         def entra(sizes, righe_titolo_max):
             altezza = misure.MARGINI_VERTICALI_PT
             for k, (v, sz) in enumerate(zip(voci, sizes)):
-                if any(misure.larghezza_testo(p, sz, v["bold"], self.fattore) > larghezza_pt for p in v["t"].split(" ")):
+                if any(misure.larghezza_testo(p, sz, v["bold"], fattore) > larghezza_pt for p in v["t"].split(" ")):
                     return False
-                n = misure.righe_necessarie(v["t"], sz, larghezza_pt, v["bold"], self.fattore)
+                n = misure.righe_necessarie(v["t"], sz, larghezza_pt, v["bold"], fattore)
                 if v["titolo"] and n > righe_titolo_max:
                     return False
                 altezza += n * misure.ALTEZZA_RIGA * sz + (v["sotto"] if k < len(voci) - 1 else 0)
